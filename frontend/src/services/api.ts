@@ -16,6 +16,7 @@ import {
  * When empty, the frontend uses browser localStorage persistence with zero hardcoded demo data.
  */
 const API_BASE = (import.meta as any).env?.VITE_API_BASE_URL || '';
+const USE_PORTAL_API = Boolean(API_BASE) && (import.meta as any).env?.VITE_ENABLE_PORTAL_API === 'true';
 
 const EMPLOYEES_STORAGE_KEY = 'smartverify_employees_store';
 const REQUESTS_STORAGE_KEY = 'smartverify_requests_store';
@@ -136,7 +137,7 @@ export const api = {
     password?: string,
     role: 'HR' | 'EMPLOYEE' = 'EMPLOYEE'
   ): Promise<{ token: string; user: UserProfile }> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -196,7 +197,7 @@ export const api = {
   },
 
   async getMe(): Promise<{ user: UserProfile }> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/auth/me`, {
         headers: { ...getAuthHeader() },
       });
@@ -211,7 +212,7 @@ export const api = {
 
   // Employee Portal
   async getCurrentEmployee(): Promise<Employee> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/employees/me`, {
         headers: { ...getAuthHeader() },
       });
@@ -227,7 +228,7 @@ export const api = {
   },
 
   async getEmployeeById(id: string): Promise<Employee> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/employees/${id}`, {
         headers: { ...getAuthHeader() },
       });
@@ -250,7 +251,7 @@ export const api = {
     fileSize: number,
     mimeType: string
   ): Promise<{ uploadUrl: string; s3Key: string; documentId: string }> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/documents/presigned-url`, {
         method: 'POST',
         headers: {
@@ -270,12 +271,112 @@ export const api = {
     };
   },
 
+  async uploadDocument(
+    employeeId: string,
+    document: DocumentRecord,
+    file: File
+  ): Promise<{ success: boolean; document: DocumentRecord; message: string }> {
+    if (API_BASE) {
+      const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png'];
+      if (!allowedTypes.includes(file.type)) {
+        throw new Error(`Unsupported file type: ${file.type || 'unknown'}. Please upload PDF, PNG, or JPG.`);
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error('File exceeds the 10 MB size limit.');
+      }
+
+      // 1) Ask API Gateway / Lambda for a pre-signed S3 PUT URL for this specific employee & document
+      const urlRes = await fetch(`${API_BASE}/upload-url`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_id: employeeId,
+          doc_type: document.type,
+          filename: file.name,
+          content_type: file.type,
+        }),
+      });
+
+      const info = await urlRes.json().catch(() => ({}));
+      if (!urlRes.ok || !info.upload_url) {
+        throw new Error(info.error || info.message || 'Failed to generate pre-signed upload URL');
+      }
+
+      // 2) PUT the raw File directly to S3 with only Content-Type header
+      const s3Res = await fetch(info.upload_url, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+
+      if (!s3Res.ok) {
+        const errText = await s3Res.text().catch(() => '');
+        throw new Error(`S3 upload failed (${s3Res.status})${errText ? `: ${errText}` : ''}`);
+      }
+
+      // 3) Confirm the object exists in S3
+      const checkRes = await fetch(`${API_BASE}/check-upload?key=${encodeURIComponent(info.key)}`);
+      if (!checkRes.ok) {
+        throw new Error(`Upload verification failed (${checkRes.status})`);
+      }
+
+      // 4) Persist metadata & local preview URL in portal storage if using local portal state
+      const dataUrl = await readFileAsDataUrl(file);
+      const now = new Date().toISOString();
+
+      if (!USE_PORTAL_API) {
+        const employees = readEmployeesStore();
+        const empIndex = employees.findIndex((e) => e.id === employeeId);
+        if (empIndex !== -1) {
+          const emp = employees[empIndex];
+          emp.documents = emp.documents.map((doc) =>
+            doc.type === document.type
+              ? {
+                  ...doc,
+                  fileName: file.name,
+                  fileSize: file.size,
+                  mimeType: file.type,
+                  s3Key: info.key,
+                  s3Url: dataUrl,
+                  status: 'UPLOADED',
+                  uploadedAt: now,
+                  actionRequiredMessage: undefined,
+                }
+              : doc
+          );
+          emp.status = 'IN_PROGRESS';
+          emp.updatedAt = now;
+          employees[empIndex] = emp;
+          writeEmployeesStore(employees);
+        }
+      }
+
+      return {
+        success: true,
+        document: {
+          ...document,
+          fileName: file.name,
+          fileSize: file.size,
+          mimeType: file.type,
+          s3Key: info.key,
+          s3Url: dataUrl,
+          status: 'UPLOADED',
+          uploadedAt: now,
+          actionRequiredMessage: undefined,
+        },
+        message: `Uploaded to S3 (${info.key})`,
+      };
+    }
+
+    return this.uploadDocumentDirect(employeeId, document.type, file);
+  },
+
   async uploadDocumentDirect(
     employeeId: string,
     documentType: DocumentType,
     file: File
   ): Promise<{ success: boolean; document: DocumentRecord; message: string }> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const formData = new FormData();
       formData.append('file', file);
 
@@ -332,7 +433,7 @@ export const api = {
   },
 
   async triggerCrossVerification(employeeId: string): Promise<VerificationSummary> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/documents/cross-verify/${employeeId}`, {
         method: 'POST',
         headers: { ...getAuthHeader() },
@@ -358,7 +459,7 @@ export const api = {
 
   // HR Service
   async getHRMetrics(): Promise<HRDashboardMetrics> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/hr/metrics`, {
         headers: { ...getAuthHeader() },
       });
@@ -391,7 +492,7 @@ export const api = {
   },
 
   async getHREmployees(status?: string, search?: string): Promise<Employee[]> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const params = new URLSearchParams();
       if (status) params.append('status', status);
       if (search) params.append('search', search);
@@ -425,7 +526,7 @@ export const api = {
   },
 
   async getHREmployeeDetails(id: string): Promise<Employee> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/hr/employees/${id}`, {
         headers: { ...getAuthHeader() },
       });
@@ -440,7 +541,7 @@ export const api = {
   },
 
   async deleteEmployee(id: string): Promise<void> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/hr/employees/${id}`, {
         method: 'DELETE',
         headers: { ...getAuthHeader() },
@@ -462,7 +563,7 @@ export const api = {
     reviewerName: string,
     remarks?: string
   ): Promise<Employee> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/hr/review/${id}`, {
         method: 'POST',
         headers: {
@@ -526,7 +627,7 @@ export const api = {
     payload: CreateOnboardingRequestPayload,
     createdBy: string
   ): Promise<{ employee: Employee; request: EmployeeRequest }> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/hr/onboarding-requests`, {
         method: 'POST',
         headers: {
@@ -600,7 +701,7 @@ export const api = {
     payload: CreateEmployeeRequestPayload,
     createdBy: string
   ): Promise<EmployeeRequest> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/hr/requests`, {
         method: 'POST',
         headers: {
@@ -669,7 +770,7 @@ export const api = {
   },
 
   async getHRRequests(): Promise<EmployeeRequest[]> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/hr/requests`, {
         headers: { ...getAuthHeader() },
       });
@@ -681,7 +782,7 @@ export const api = {
   },
 
   async getEmployeeRequests(employeeId: string): Promise<EmployeeRequest[]> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/employees/${employeeId}/requests`, {
         headers: { ...getAuthHeader() },
       });
@@ -697,7 +798,7 @@ export const api = {
     status: RequestStatus,
     employeeResponseNote?: string
   ): Promise<EmployeeRequest> {
-    if (API_BASE) {
+    if (USE_PORTAL_API) {
       const res = await fetch(`${API_BASE}/requests/${requestId}/status`, {
         method: 'PATCH',
         headers: {

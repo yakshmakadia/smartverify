@@ -65,17 +65,13 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({
     setError(null);
 
     try {
-      // Stage 1: Request upload authorization via REST API
-      setStage('1/3: Calling REST API to generate secure upload endpoint...');
-      await new Promise((r) => setTimeout(r, 600));
+      // Stage 1: Request pre-signed S3 URL & upload directly to S3
+      setStage('1/3: Generating pre-signed URL & uploading to S3...');
+      const response = await api.uploadDocument(employeeId, document, file);
 
-      // Stage 2: Direct upload to secure storage
-      setStage('2/3: Uploading document to secure encrypted vault...');
-      const response = await api.uploadDocumentDirect(employeeId, document.type, file);
-
-      // Stage 3: AI Document Extraction & Validation
-      setStage('3/3: Running AI extraction & validating document authenticity...');
-      await new Promise((r) => setTimeout(r, 800));
+      // Stage 2: Confirm S3 storage
+      setStage('2/3: Confirming document in S3...');
+      await new Promise((r) => setTimeout(r, 250));
 
       onUploadSuccess(response.document);
       onClose();
