@@ -121,6 +121,17 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+const LAMBDA_DOC_TYPE_MAP: Record<DocumentType, string> = {
+  AADHAAR_CARD: 'aadhaar',
+  PAN_CARD: 'pan',
+  DEGREE_CERTIFICATE: 'education',
+  TENTH_MARKSHEET: 'education',
+  TWELFTH_MARKSHEET: 'education',
+  EXPERIENCE_LETTER: 'experience',
+  OFFER_LETTER: 'offer_letter',
+  RELIEVING_LETTER: 'relieving_letter',
+};
+
 function deriveNameFromEmail(email: string): string {
   const localPart = email.split('@')[0] || 'HR User';
   return localPart
@@ -291,7 +302,7 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           employee_id: employeeId,
-          doc_type: document.type,
+          doc_type: LAMBDA_DOC_TYPE_MAP[document.type],
           filename: file.name,
           content_type: file.type,
         }),
