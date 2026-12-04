@@ -1,0 +1,30 @@
+{
+  "name": "smartverify",
+  "version": "1.0.0",
+  "description": "SmartVerify - Intelligent Employee Onboarding & Document Verification Platform with AWS Textract & Bedrock Architecture",
+  "private": true,
+  "scripts": {
+    "install:all": "cd frontend && npm install",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev": "cd frontend && npm run dev",
+    "build:frontend": "cd frontend && npm run build",
+    "build": "npm run build:frontend"
+  },
+  "devDependencies": {},
+  "keywords": [
+    "aws",
+    "textract",
+    "bedrock",
+    "document-verification",
+    "onboarding",
+    "hrtech",
+    "dynamodb",
+    "s3",
+    "cognito",
+    "react",
+    "typescript"
+  ],
+  "author": "SmartVerify Team",
+  "license": "MIT"
+}
+

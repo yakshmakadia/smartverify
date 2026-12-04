@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#f8fafc] text-[#09090b] transition-colors duration-300 antialiased font-sans selection:bg-blue-600/15 selection:text-blue-900;
+    background-image:
+      radial-gradient(ellipse 90% 50% at 50% -15%, rgba(56, 189, 248, 0.14), transparent 65%),
+      radial-gradient(ellipse 70% 45% at 85% 10%, rgba(37, 99, 235, 0.08), transparent 60%);
+    background-attachment: fixed;
+  }
+  .dark body,
+  body.dark-mode {
+    @apply bg-[#050811] text-[#f4f4f5] selection:bg-blue-500/25 selection:text-blue-200;
+    background-image:
+      radial-gradient(ellipse 85% 50% at 50% -12%, rgba(37, 99, 235, 0.22), transparent 65%),
+      radial-gradient(ellipse 65% 40% at 50% 108%, rgba(14, 165, 233, 0.12), transparent 65%);
+    background-attachment: fixed;
+  }
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+.dark ::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Pulse animation for AI scanner */
+@keyframes scanning {
+  0% { top: 0%; opacity: 0.8; }
+  50% { opacity: 1; }
+  100% { top: 98%; opacity: 0.8; }
+}
+.animate-scan {
+  animation: scanning 2.2s ease-in-out infinite alternate;
+}
+
+/* Shiny Text Animation */
+@keyframes shine {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.animate-shine {
+  animation: shine 4s linear infinite;
+}
+
+/* Star Border Button Movement */
+@keyframes star-movement-bottom {
+  0% { transform: translate(0%, 0%); opacity: 1; }
+  100% { transform: translate(-100%, 0%); opacity: 0; }
+}
+@keyframes star-movement-top {
+  0% { transform: translate(0%, 0%); opacity: 1; }
+  100% { transform: translate(100%, 0%); opacity: 0; }
+}
+.animate-star-movement-bottom {
+  animation: star-movement-bottom 4s linear infinite alternate;
+}
+.animate-star-movement-top {
+  animation: star-movement-top 4s linear infinite alternate;
+}
+
+/* Aurora Flowing Background Animation */
+@keyframes aurora {
+  from {
+    background-position: 50% 50%, 50% 50%;
+  }
+  to {
+    background-position: 350% 50%, 350% 50%;
+  }
+}
+.animate-aurora {
+  animation: aurora 30s linear infinite;
+}
