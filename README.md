@@ -54,19 +54,5 @@ SmartVerify is an employee onboarding and document verification web application 
 6. HR Review and Decision:
    HR opens a candidate's record to inspect uploaded documents, export the verification PDF report, and approve, request corrections, or reject the onboarding submission.
 
-## Running Locally
 
-1. Install dependencies:
-   cd frontend
-   npm install
-
-2. Start the development server:
-   npm run dev
-
-3. Build for production:
-   npm run build
-
-4. Connect to the Python AWS Lambda backend (optional):
-   Create a `.env` file inside `frontend/` and set:
-   VITE_API_BASE_URL=https://97z95bl3wb.execute-api.ap-south-1.amazonaws.com
    
