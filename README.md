@@ -68,4 +68,4 @@ SmartVerify is an employee onboarding and document verification web application 
 
 4. Connect to the Python AWS Lambda backend (optional):
    Create a `.env` file inside `frontend/` and set:
-   VITE_API_BASE_URL=https://your-api-gateway-url
+   VITE_API_BASE_URL=[https://your-api-gateway-url](https://97z95bl3wb.execute-api.ap-south-1.amazonaws.com)
